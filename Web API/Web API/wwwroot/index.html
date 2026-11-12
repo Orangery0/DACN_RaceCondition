@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Hệ Thống Thử Nghiệm An Toàn Giao Dịch — Race Condition Lab</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-primary:#0b0e14;
+  --bg-panel:#121721;
+  --bg-card:#18202e;
+  --bg-input:#0f141d;
+  --border-subtle:#222c3d;
+  --border-focus:#3b82f6;
+  --text-primary:#e2e8f0;
+  --text-secondary:#94a3b8;
+  --text-muted:#64748b;
+  --color-success:#10b981;
+  --color-success-bg:rgba(16,185,129,0.12);
+  --color-warning:#f59e0b;
+  --color-warning-bg:rgba(245,158,11,0.12);
+  --color-danger:#ef4444;
+  --color-danger-bg:rgba(239,68,68,0.12);
+  --color-info:#3b82f6;
+  --color-info-bg:rgba(59,130,246,0.12);
+  --font-sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  --font-mono:'Cascadia Code','Consolas','Fira Code','Courier New',monospace;
+  --radius:6px;
+}
+html{font-size:13px}
+body{
+  background:var(--bg-primary);
+  color:var(--text-primary);
+  font-family:var(--font-sans);
+  min-height:100vh;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* Header */
+.app-header{
+  height:52px;
+  background:var(--bg-panel);
+  border-bottom:1px solid var(--border-subtle);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 24px;
+}
+.header-left{
+  display:flex;
+  align-items:center;
+  gap:16px;
+}
+.system-title{
+  font-size:14px;
+  font-weight:700;
+  letter-spacing:0.3px;
+  color:var(--text-primary);
+  text-transform:uppercase;
+}
+.system-subtitle{
+  font-size:12px;
+  color:var(--text-secondary);
+  border-left:1px solid var(--border-subtle);
+  padding-left:16px;
+}
+.header-tags{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.tag{
+  font-size:11px;
+  font-weight:600;
+  padding:3px 10px;
+  border-radius:4px;
+  letter-spacing:0.4px;
+  text-transform:uppercase;
+}
+.tag-danger{
+  background:var(--color-danger-bg);
+  color:var(--color-danger);
+  border:1px solid rgba(239,68,68,0.3);
+}
+.tag-success{
+  background:var(--color-success-bg);
+  color:var(--color-success);
+  border:1px solid rgba(16,185,129,0.3);
+}
+.tag-resilient{
+  background:rgba(20,184,166,0.14);
+  color:#2dd4bf;
+  border:1px solid rgba(20,184,166,0.35);
+}
+.clock-display{
+  font-family:var(--font-mono);
+  font-size:12px;
+  color:var(--text-muted);
+}
+
+/* Layout */
+.app-layout{
+  display:grid;
+  grid-template-columns:360px 1fr;
+  height:calc(100vh - 52px);
+}
+
+/* Left Sidebar */
+.sidebar{
+  background:var(--bg-panel);
+  border-right:1px solid var(--border-subtle);
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+}
+
+/* Content Area */
+.main-view{
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:var(--bg-primary);
+}
+
+/* Section styling */
+.panel-section{
+  padding:18px 20px;
+  border-bottom:1px solid var(--border-subtle);
+}
+.section-header{
+  font-size:11px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.8px;
+  color:var(--text-secondary);
+  margin-bottom:14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+
+/* Balance Table */
+.data-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:12px;
+}
+.data-table th{
+  text-align:left;
+  color:var(--text-muted);
+  font-weight:600;
+  font-size:10px;
+  text-transform:uppercase;
+  letter-spacing:0.6px;
+  padding-bottom:8px;
+}
+.data-table td{
+  padding:8px 0;
+  border-top:1px solid var(--border-subtle);
+}
+.acc-code{
+  font-family:var(--font-mono);
+  color:var(--color-info);
+  font-weight:600;
+}
+.rv-tag{
+  font-family:var(--font-mono);
+  font-size:10px;
+  color:var(--text-muted);
+  margin-top:2px;
+  display:inline-block;
+  padding:1px 4px;
+  border-radius:3px;
+  transition:background-color 0.3s ease,color 0.3s ease;
+}
+.rv-tag.rv-changed{
+  background:rgba(59,130,246,0.22);
+  color:#93c5fd;
+}
+.acc-value{
+  font-family:var(--font-mono);
+  font-weight:700;
+  font-size:14px;
+  text-align:right;
+  color:var(--text-primary);
+}
+.acc-value.alert{
+  color:var(--color-danger);
+}
+.currency-suffix{
+  font-size:10px;
+  color:var(--text-muted);
+  font-weight:400;
+  margin-left:4px;
+}
+
+/* Total Box */
+.summary-box{
+  background:var(--bg-card);
+  border:1px solid var(--border-subtle);
+  border-radius:var(--radius);
+  padding:12px 14px;
+  margin-top:14px;
+}
+.summary-meta{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:4px;
+}
+.summary-title{
+  font-size:11px;
+  font-weight:600;
+  color:var(--text-secondary);
+  text-transform:uppercase;
+  letter-spacing:0.5px;
+}
+.summary-amount{
+  font-family:var(--font-mono);
+  font-size:18px;
+  font-weight:700;
+  color:var(--text-primary);
+}
+.integrity-badge{
+  font-size:10px;
+  font-family:var(--font-mono);
+  color:var(--color-success);
+}
+.integrity-badge.violated{
+  color:var(--color-danger);
+}
+
+/* Form inputs */
+.form-group{
+  margin-bottom:12px;
+}
+.form-group:last-child{
+  margin-bottom:0;
+}
+.form-label{
+  display:block;
+  font-size:11px;
+  font-weight:600;
+  color:var(--text-secondary);
+  margin-bottom:5px;
+}
+.form-control{
+  width:100%;
+  background:var(--bg-input);
+  border:1px solid var(--border-subtle);
+  border-radius:var(--radius);
+  padding:8px 12px;
+  color:var(--text-primary);
+  font-family:var(--font-mono);
+  font-size:12px;
+  outline:none;
+  transition:border-color 0.15s ease;
+}
+.form-control:focus{
+  border-color:var(--border-focus);
+}
+select.form-control{
+  cursor:pointer;
+}
+select.form-control option{
+  background:var(--bg-panel);
+  color:var(--text-primary);
+}
+.grid-2{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+
+/* Action Buttons */
+.action-group{
+  padding:18px 20px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  border-bottom:1px solid var(--border-subtle);
+}
+.btn{
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  padding:10px 16px;
+  font-size:12px;
+  font-weight:600;
+  border-radius:var(--radius);
+  border:1px solid transparent;
+  cursor:pointer;
+  transition:all 0.15s ease;
+  font-family:var(--font-sans);
+  text-align:center;
+}
+.btn:disabled{
+  opacity:0.4;
+  cursor:not-allowed;
+}
+.btn-reset{
+  background:var(--bg-card);
+  color:var(--text-primary);
+  border-color:var(--border-subtle);
+}
+.btn-reset:not(:disabled):hover{
+  background:var(--border-subtle);
+}
+.btn-attack-vulnerable{
+  background:rgba(239,68,68,0.15);
+  color:#f87171;
+  border-color:rgba(239,68,68,0.5);
+}
+.btn-attack-vulnerable:not(:disabled):hover{
+  background:rgba(239,68,68,0.25);
+}
+.btn-attack-safe{
+  background:rgba(59,130,246,0.15);
+  color:#60a5fa;
+  border-color:rgba(59,130,246,0.5);
+}
+.btn-attack-safe:not(:disabled):hover{
+  background:rgba(59,130,246,0.25);
+}
+.btn-attack-resilient{
+  background:rgba(16,185,129,0.15);
+  color:#34d399;
+  border-color:rgba(16,185,129,0.5);
+}
+.btn-attack-resilient:not(:disabled):hover{
+  background:rgba(16,185,129,0.26);
+}
+.btn-attack-cross{
+  background:rgba(139,92,246,0.15);
+  color:#a78bfa;
+  border-color:rgba(139,92,246,0.5);
+}
+.btn-attack-cross:not(:disabled):hover{
+  background:rgba(139,92,246,0.26);
+}
+.btn-stop{
+  background:rgba(245,158,11,0.12);
+  color:#fbbf24;
+  border-color:rgba(245,158,11,0.45);
+}
+.btn-stop:not(:disabled):hover{
+  background:rgba(245,158,11,0.24);
+}
+.btn-stop.btn-stop-alert:not(:disabled){
+  background:rgba(239,68,68,0.24);
+  color:#fca5a5;
+  border-color:#ef4444;
+  box-shadow:0 0 0 1px rgba(239,68,68,0.4);
+  animation:stopPulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes stopPulse{
+  from{box-shadow:0 0 0 1px rgba(239,68,68,0.35)}
+  to{box-shadow:0 0 10px 1px rgba(239,68,68,0.55)}
+}
+.checkbox-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-top:12px;
+  padding-top:10px;
+  border-top:1px solid var(--border-subtle);
+  cursor:pointer;
+}
+.checkbox-row input[type="checkbox"]{
+  width:14px;
+  height:14px;
+  accent-color:var(--color-warning);
+  cursor:pointer;
+  flex-shrink:0;
+}
+.checkbox-row span{
+  font-size:11px;
+  color:var(--text-secondary);
+  user-select:none;
+}
+.btn-dot{
+  width:6px;
+  height:6px;
+  border-radius:50%;
+}
+.dot-red{background:var(--color-danger)}
+.dot-blue{background:var(--color-info)}
+.dot-green{background:var(--color-success)}
+.dot-purple{background:#a78bfa}
+.dot-amber{background:var(--color-warning)}
+.dot-gray{background:var(--text-muted)}
+
+/* Dashboard KPIs & Performance Metrics */
+.kpi-bar{
+  display:grid;
+  grid-template-columns:repeat(5, 1fr);
+  background:var(--bg-panel);
+  border-bottom:1px solid var(--border-subtle);
+  flex-shrink:0;
+}
+.perf-bar{
+  display:grid;
+  grid-template-columns:repeat(5, 1fr);
+  background:var(--bg-input);
+  border-bottom:1px solid var(--border-subtle);
+  flex-shrink:0;
+}
+.perf-bar .kpi-item{
+  padding:10px 18px;
+}
+.perf-bar .kpi-val{
+  font-size:17px;
+}
+.ledger-sub{
+  font-family:var(--font-mono);
+  font-size:11px;
+  color:var(--text-secondary);
+  margin-top:4px;
+}
+.kpi-item{
+  padding:14px 18px;
+  border-right:1px solid var(--border-subtle);
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+}
+.kpi-item:last-child{
+  border-right:none;
+}
+.kpi-title{
+  font-size:10px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.6px;
+  color:var(--text-muted);
+}
+.kpi-val{
+  font-family:var(--font-mono);
+  font-size:22px;
+  font-weight:700;
+  color:var(--text-primary);
+}
+.kpi-val.success{color:var(--color-success)}
+.kpi-val.warning{color:var(--color-warning)}
+.kpi-val.danger{color:var(--color-danger)}
+.kpi-val.info{color:var(--color-info)}
+.kpi-desc{
+  font-size:10px;
+  color:var(--text-muted);
+}
+
+/* Execution Progress */
+.progress-strip{
+  height:3px;
+  background:var(--bg-primary);
+  display:none;
+  flex-shrink:0;
+}
+.progress-strip.active{
+  display:block;
+}
+.progress-bar-fill{
+  height:100%;
+  width:0;
+  background:var(--color-info);
+  transition:width 0.15s ease;
+}
+.progress-bar-fill.danger{
+  background:var(--color-danger);
+}
+
+/* Audit Log / Terminal */
+.log-container{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.log-toolbar{
+  height:38px;
+  background:var(--bg-panel);
+  border-bottom:1px solid var(--border-subtle);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 18px;
+  flex-shrink:0;
+}
+.log-tabs{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  height:100%;
+}
+.tab-btn{
+  background:none;
+  border:none;
+  border-bottom:2px solid transparent;
+  color:var(--text-muted);
+  font-family:var(--font-sans);
+  font-size:11px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.6px;
+  height:100%;
+  padding:0 10px;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  transition:color 0.15s ease,border-color 0.15s ease;
+}
+.tab-btn:hover{
+  color:var(--text-primary);
+}
+.tab-btn.active{
+  color:var(--text-primary);
+  border-bottom-color:var(--color-info);
+}
+.tab-badge{
+  font-family:var(--font-mono);
+  font-size:10px;
+  padding:1px 6px;
+  border-radius:10px;
+  background:var(--bg-card);
+  color:var(--text-secondary);
+  border:1px solid var(--border-subtle);
+}
+.db-panel{
+  flex:1;
+  display:none;
+  flex-direction:column;
+  overflow:hidden;
+  background:#090d14;
+}
+.db-panel.active{
+  display:flex;
+}
+.db-summary-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:8px 18px;
+  background:var(--bg-input);
+  border-bottom:1px solid var(--border-subtle);
+  font-size:11px;
+  flex-shrink:0;
+}
+.db-summary-stats{
+  display:flex;
+  align-items:center;
+  gap:16px;
+  font-family:var(--font-mono);
+}
+.db-table-wrap{
+  flex:1;
+  overflow-y:auto;
+}
+.db-table-wrap::-webkit-scrollbar{
+  width:6px;
+}
+.db-table-wrap::-webkit-scrollbar-thumb{
+  background:var(--border-subtle);
+  border-radius:3px;
+}
+.tx-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:11.5px;
+}
+.tx-table thead th{
+  position:sticky;
+  top:0;
+  background:var(--bg-panel);
+  color:var(--text-muted);
+  font-size:10px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.6px;
+  text-align:left;
+  padding:9px 14px;
+  border-bottom:1px solid var(--border-subtle);
+  z-index:1;
+}
+.tx-table tbody td{
+  padding:8px 14px;
+  border-bottom:1px solid rgba(34,44,61,0.55);
+  color:var(--text-secondary);
+  vertical-align:middle;
+}
+.tx-table tbody tr:hover{
+  background:rgba(24,32,46,0.5);
+}
+.tx-mono{
+  font-family:var(--font-mono);
+}
+.tx-amount{
+  font-family:var(--font-mono);
+  font-weight:600;
+  color:var(--text-primary);
+  text-align:right;
+}
+.tx-badge{
+  font-family:var(--font-mono);
+  font-size:10px;
+  font-weight:600;
+  padding:2px 7px;
+  border-radius:3px;
+  display:inline-block;
+}
+.tx-badge.success{background:var(--color-success-bg);color:var(--color-success);border:1px solid rgba(16,185,129,0.3)}
+.tx-badge.conflict{background:var(--color-warning-bg);color:var(--color-warning);border:1px solid rgba(245,158,11,0.3)}
+.tx-badge.failed{background:var(--color-danger-bg);color:var(--color-danger);border:1px solid rgba(239,68,68,0.3)}
+.tx-empty{
+  padding:32px;
+  text-align:center;
+  color:var(--text-muted);
+  font-style:italic;
+}
+.log-actions{
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+.log-counter{
+  font-size:11px;
+  color:var(--text-muted);
+  font-family:var(--font-mono);
+}
+.btn-text{
+  background:none;
+  border:none;
+  color:var(--text-muted);
+  font-size:11px;
+  cursor:pointer;
+  padding:2px 6px;
+  border-radius:3px;
+  transition:color 0.15s ease;
+}
+.btn-text:hover{
+  color:var(--text-primary);
+  background:var(--border-subtle);
+}
+#audit-terminal{
+  flex:1;
+  overflow-y:auto;
+  background:#090d14;
+  padding:14px 18px;
+  font-family:var(--font-mono);
+  font-size:11.5px;
+  line-height:1.65;
+  color:#94a3b8;
+}
+#audit-terminal::-webkit-scrollbar{
+  width:6px;
+}
+#audit-terminal::-webkit-scrollbar-thumb{
+  background:var(--border-subtle);
+  border-radius:3px;
+}
+
+/* Log output styles */
+.log-row{
+  display:flex;
+  gap:12px;
+}
+.log-time{
+  color:#475569;
+  flex-shrink:0;
+  user-select:none;
+}
+.log-msg-ok{color:#10b981}
+.log-msg-conflict{color:#f59e0b}
+.log-msg-bad{color:#ef4444}
+.log-msg-err{color:#a855f7}
+.log-msg-info{color:#3b82f6}
+.log-msg-system{color:#64748b;font-style:italic}
+.log-msg-banner{color:#93c5fd;font-weight:600}
+.log-msg-alert{color:#f87171;font-weight:600}
+
+/* Status Legend */
+.legend-box{
+  padding:14px 20px;
+  margin-top:auto;
+  background:var(--bg-panel);
+}
+.legend-table{
+  width:100%;
+  font-size:11px;
+  border-collapse:collapse;
+}
+.legend-table td{
+  padding:4px 0;
+}
+.status-badge{
+  font-family:var(--font-mono);
+  font-weight:600;
+  padding:1px 5px;
+  border-radius:3px;
+  font-size:10px;
+  display:inline-block;
+  min-width:65px;
+  text-align:center;
+}
+.status-badge.ok{background:rgba(16,185,129,0.15);color:#10b981}
+.status-badge.conflict{background:rgba(245,158,11,0.15);color:#f59e0b}
+.status-badge.bad{background:rgba(239,68,68,0.15);color:#ef4444}
+.status-desc{color:var(--text-muted);padding-left:10px}
+
+@media(max-width:960px){
+  .app-layout{grid-template-columns:1fr;height:auto}
+  .sidebar{border-right:none;border-bottom:1px solid var(--border-subtle)}
+  .kpi-bar,.perf-bar{grid-template-columns:repeat(2, 1fr)}
+}
+</style>
+</head>
+<body>
+
+<!-- Header Chính -->
+<header class="app-header">
+  <div class="header-left">
+    <div class="system-title">Phòng Thử Nghiệm An Toàn Giao Dịch Ngân Hàng</div>
+    <div class="system-subtitle">Kiểm Định Lỗ Hổng Race Condition & Cơ Chế Khóa Lạc Quan (OCC)</div>
+  </div>
+  <div class="header-tags">
+    <span class="tag tag-danger">Cổng Lỗi: /transfer-vulnerable</span>
+    <span class="tag tag-success">Cổng An Toàn: /transfer</span>
+    <span class="tag tag-resilient">Cổng Tối Ưu: /transfer-resilient</span>
+    <div class="clock-display" id="system-clock">--:--:--</div>
+  </div>
+</header>
+
+<div class="app-layout">
+
+  <!-- Cột Trái: Trạng thái & Tham số cấu hình -->
+  <aside class="sidebar">
+
+    <!-- 1. Trạng Thái Tài Khoản -->
+    <div class="panel-section">
+      <div class="section-header">
+        <span>Trạng Thái Số Dư Hiện Thời</span>
+        <button class="btn-text" onclick="loadBalances()" title="Làm mới số dư">Cập nhật</button>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Số Tài Khoản</th>
+            <th style="text-align:right">Số Dư Khả Dụng</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <div><span class="acc-code">ACC001</span> (Nguồn)</div>
+              <div class="rv-tag" id="rv-wrap-acc001">RowVersion: <span id="rv-acc001">—</span></div>
+            </td>
+            <td class="acc-value"><span id="val-acc001">—</span><span class="currency-suffix">VND</span></td>
+          </tr>
+          <tr>
+            <td>
+              <div><span class="acc-code">ACC002</span> (Đích)</div>
+              <div class="rv-tag" id="rv-wrap-acc002">RowVersion: <span id="rv-acc002">—</span></div>
+            </td>
+            <td class="acc-value"><span id="val-acc002">—</span><span class="currency-suffix">VND</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="summary-box">
+        <div class="summary-meta">
+          <span class="summary-title">Tổng Quỹ Toàn Hệ Thống</span>
+          <span class="integrity-badge" id="integrity-status">Đang đồng bộ</span>
+        </div>
+        <div class="summary-amount" id="val-total">—</div>
+      </div>
+
+      <div class="summary-box">
+        <div class="summary-meta">
+          <span class="summary-title">Sổ Cái Bút Toán Kép (Ledger)</span>
+          <span class="integrity-badge" id="sidebar-ledger-status">Ledger Sum = 0 VNĐ - Hợp lệ</span>
+        </div>
+        <div class="ledger-sub" id="sidebar-ledger-count">Tổng bút toán: 0 bản ghi (DEBIT + CREDIT)</div>
+      </div>
+    </div>
+
+    <!-- 2. Cấu Hình Thiết Lập Lại Số Dư -->
+    <div class="panel-section">
+      <div class="section-header">Thiết Lập Lại Số Dư (Reset Data)</div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">ACC001 Khởi Tạo</label>
+          <input class="form-control" type="number" id="input-reset-acc1" value="5000" min="0" step="500"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">ACC002 Khởi Tạo</label>
+          <input class="form-control" type="number" id="input-reset-acc2" value="5000" min="0" step="500"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Cấu Hình Tham Số Tấn Công / Chuyển Tiền -->
+    <div class="panel-section">
+      <div class="section-header">Tham Số Kịch Bản Kiểm Thử</div>
+      
+      <div class="grid-2" style="margin-bottom:12px">
+        <div class="form-group">
+          <label class="form-label">Tài Khoản Gửi</label>
+          <select class="form-control" id="input-sender">
+            <option value="ACC001" selected>ACC001 (Nguồn)</option>
+            <option value="ACC002">ACC002 (Đích)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tài Khoản Nhận</label>
+          <select class="form-control" id="input-receiver">
+            <option value="ACC001">ACC001 (Nguồn)</option>
+            <option value="ACC002" selected>ACC002 (Đích)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Số Lượng Luồng Gửi Đồng Thời (Threads)</label>
+        <input class="form-control" type="number" id="input-threads" value="20" min="1" max="100"/>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Số Tiền (Cổng Lỗi)</label>
+          <input class="form-control" type="number" id="input-amount-vuln" value="1000" min="1" step="100"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Số Tiền (Cổng An Toàn)</label>
+          <input class="form-control" type="number" id="input-amount-safe" value="1000" min="1" step="100"/>
+        </div>
+      </div>
+
+      <label class="checkbox-row" for="chk-auto-stop-400">
+        <input type="checkbox" id="chk-auto-stop-400"/>
+        <span>Tự động dừng khi tài khoản hết số dư (HTTP 400)</span>
+      </label>
+    </div>
+
+    <!-- 4. Nút Thao Tác -->
+    <div class="action-group">
+      <button class="btn btn-reset" id="btn-action-reset" onclick="handleReset()">
+        <span class="btn-dot dot-gray"></span>
+        Khôi Phục Số Dư & Xóa Lịch Sử
+      </button>
+
+      <button class="btn btn-attack-vulnerable" id="btn-action-vuln" onclick="handleExecute('vulnerable')">
+        <span class="btn-dot dot-red"></span>
+        Kiểm Thử Cổng Lỗi (/transfer-vulnerable)
+      </button>
+
+      <button class="btn btn-attack-safe" id="btn-action-safe" onclick="handleExecute('safe')">
+        <span class="btn-dot dot-blue"></span>
+        Kiểm Thử Cổng An Toàn OCC (/transfer)
+      </button>
+
+      <button class="btn btn-attack-resilient" id="btn-action-resilient" onclick="handleExecute('resilient')">
+        <span class="btn-dot dot-green"></span>
+        <span>Bắn <span id="resilient-thread-label">20</span> Luồng vào Cổng Tối Ưu (OCC + Retry)</span>
+      </button>
+
+      <button class="btn btn-attack-cross" id="btn-action-cross" onclick="handleCrossTransfer()">
+        <span class="btn-dot dot-purple"></span>
+        Test Chuyển Tiền Chéo (ACC001 &lt;-&gt; ACC002)
+      </button>
+
+      <button class="btn btn-stop" id="btn-action-stop" onclick="handleStop('Người dùng nhấn nút Dừng kiểm thử')" disabled>
+        <span class="btn-dot dot-amber"></span>
+        Dừng Kiểm Thử (Stop)
+      </button>
+    </div>
+
+    <!-- 5. Bảng Giải Nghĩa Mã Trạng Thái -->
+    <div class="legend-box">
+      <div class="section-header" style="margin-bottom:8px">Quy Chuẩn Mã Phản Hồi (HTTP Status)</div>
+      <table class="legend-table">
+        <tr>
+          <td><span class="status-badge ok">200 OK</span></td>
+          <td class="status-desc">Giao dịch hạch toán thành công vào cơ sở dữ liệu.</td>
+        </tr>
+        <tr>
+          <td><span class="status-badge conflict">409 Conflict</span></td>
+          <td class="status-desc">Cơ chế RowVersion phát hiện xung đột đồng thời và hủy bỏ.</td>
+        </tr>
+        <tr>
+          <td><span class="status-badge bad">400 Bad Req</span></td>
+          <td class="status-desc">Số dư không đủ hoặc dữ liệu đầu vào không hợp lệ.</td>
+        </tr>
+      </table>
+    </div>
+
+  </aside>
+
+  <!-- Cột Phải: Thống kê KPI & Nhật ký kiểm toán -->
+  <main class="main-view">
+
+    <!-- KPI Panels -->
+    <section class="kpi-bar">
+      <div class="kpi-item">
+        <div class="kpi-title">Tổng Request Đã Phát</div>
+        <div class="kpi-val" id="metric-total">0</div>
+        <div class="kpi-desc" id="metric-active-mode">Sẵn sàng thử nghiệm</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-title">Thành Công (200 OK)</div>
+        <div class="kpi-val success" id="metric-ok">0</div>
+        <div class="kpi-desc">Giao dịch được ghi nhận</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-title">Chặn Xung Đột (409)</div>
+        <div class="kpi-val warning" id="metric-conflict">0</div>
+        <div class="kpi-desc">Khóa OCC bảo vệ thành công</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-title">Từ Chối Số Dư (400)</div>
+        <div class="kpi-val danger" id="metric-bad">0</div>
+        <div class="kpi-desc">Không đủ số dư khả dụng</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-title">Lỗi Khác / Mạng</div>
+        <div class="kpi-val info" id="metric-err">0</div>
+        <div class="kpi-desc">Lỗi kết nối hoặc Exception</div>
+      </div>
+    </section>
+
+    <!-- Performance & Ledger Observability Bar -->
+    <section class="perf-bar">
+      <div class="kpi-item">
+        <div class="kpi-title">Total Retries Recovered</div>
+        <div class="kpi-val success" id="metric-retries">0</div>
+        <div class="kpi-desc" id="metric-retries-desc">Lượt tự động phục hồi (OCC + Backoff)</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-title">Avg Latency (ms)</div>
+        <div class="kpi-val info" id="metric-avg-latency">—</div>
+        <div class="kpi-desc">Độ trễ trung bình / request</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-title">p95 Latency (ms)</div>
+        <div class="kpi-val warning" id="metric-p95-latency">—</div>
+        <div class="kpi-desc">Độ trễ phân vị thứ 95</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-title">Throughput (RPS)</div>
+        <div class="kpi-val" id="metric-rps">—</div>
+        <div class="kpi-desc">Thông lượng thực tế (req/s)</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-title">Đối Soát Sổ Cái (Ledger)</div>
+        <div class="kpi-val success" id="metric-ledger-sum">0 VNĐ</div>
+        <div class="kpi-desc" id="metric-ledger-meta">Ledger Sum = 0 VNĐ - Hợp lệ</div>
+      </div>
+    </section>
+
+    <!-- Progress Line -->
+    <div class="progress-strip" id="progress-container">
+      <div class="progress-bar-fill" id="progress-fill"></div>
+    </div>
+
+    <!-- Terminal Nhật Ký & Lịch Sử SQL Server -->
+    <section class="log-container">
+      <div class="log-toolbar">
+        <div class="log-tabs">
+          <button class="tab-btn active" id="tab-btn-terminal" onclick="switchTab('terminal')">Nhật Ký Kiểm Toán (Terminal)</button>
+          <button class="tab-btn" id="tab-btn-transactions" onclick="switchTab('transactions')">Lịch Sử SQL Server (Transactions) <span class="tab-badge" id="db-tx-badge">0</span></button>
+        </div>
+        <div class="log-actions" id="terminal-actions">
+          <span class="log-counter" id="log-entry-count">0 bản ghi</span>
+          <button class="btn-text" onclick="clearAuditLog()">Xóa Nhật Ký</button>
+        </div>
+        <div class="log-actions" id="db-actions" style="display:none">
+          <button class="btn-text" onclick="loadTransactions(false)">Làm mới DB</button>
+        </div>
+      </div>
+      <div id="audit-terminal"></div>
+      <div class="db-panel" id="db-transactions-panel">
+        <div class="db-summary-bar">
+          <div class="db-summary-stats">
+            <span>Tổng bản ghi DB: <strong id="db-stat-total" style="color:var(--text-primary)">0</strong></span>
+            <span style="color:var(--color-success)">Success: <strong id="db-stat-success">0</strong></span>
+            <span style="color:var(--color-warning)">Conflict: <strong id="db-stat-conflict">0</strong></span>
+          </div>
+          <span style="color:var(--text-muted);font-size:10px">Hiển thị tối đa 100 giao dịch gần nhất từ SQL Server</span>
+        </div>
+        <div class="db-table-wrap">
+          <table class="tx-table">
+            <thead>
+              <tr>
+                <th style="width:56px">ID</th>
+                <th style="width:140px">Thời Gian</th>
+                <th style="width:110px">Tài Khoản Gửi</th>
+                <th style="width:110px">Tài Khoản Nhận</th>
+                <th style="width:120px;text-align:right">Số Tiền (VND)</th>
+                <th style="width:100px">Trạng Thái</th>
+                <th>Ghi Chú</th>
+              </tr>
+            </thead>
+            <tbody id="db-tx-tbody">
+              <tr><td colspan="7" class="tx-empty">Đang tải dữ liệu giao dịch...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+// Đồng hồ thời gian thực
+function startClock(){
+  const el = document.getElementById('system-clock');
+  setInterval(()=>{
+    el.textContent = new Date().toLocaleTimeString('vi-VN', {hour12: false});
+  }, 1000);
+  el.textContent = new Date().toLocaleTimeString('vi-VN', {hour12: false});
+}
+
+// Biến trạng thái
+const MAX_LOG_ROWS = 600;
+let auditCount = 0;
+let counters = { ok: 0, conflict: 0, bad: 0, err: 0 };
+let baselineTotal = null;
+const lastRowVersions = { ACC001: null, ACC002: null };
+
+// Trạng thái dừng khẩn cấp & render mượt theo khung hình (requestAnimationFrame)
+let activeAbortController = null;
+let isStopping = false;
+let stopReason = '';
+let abortedCount = 0;
+let pendingLogNodes = [];
+let pendingProgressPct = null;
+let metricsDirty = false;
+let uiFlushHandle = null;
+
+// Tiện ích
+function formatCurrency(num){
+  return Number(num).toLocaleString('vi-VN');
+}
+function padNum(n){
+  return String(n).padStart(2, '0');
+}
+function getTimestamp(){
+  const d = new Date();
+  return `${padNum(d.getHours())}:${padNum(d.getMinutes())}:${padNum(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3,'0')}`;
+}
+function getVal(id){
+  return document.getElementById(id)?.value?.trim() || '';
+}
+function getNumVal(id, defaultVal){
+  const v = parseFloat(document.getElementById(id)?.value);
+  return isNaN(v) ? defaultVal : v;
+}
+function escapeHtml(str){
+  return String(str ?? '')
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+function formatDbTimestamp(iso){
+  if(!iso) return '—';
+  const normalized = /([Zz]|[+-]\d{2}:?\d{2})$/.test(iso) ? iso : iso + 'Z';
+  const d = new Date(normalized);
+  if(isNaN(d.getTime())) return escapeHtml(iso);
+  return d.toLocaleString('vi-VN', { hour12: false });
+}
+
+// Chuyển Tab Terminal / SQL Server
+function switchTab(tabName){
+  const isTerm = (tabName === 'terminal');
+  document.getElementById('tab-btn-terminal').classList.toggle('active', isTerm);
+  document.getElementById('tab-btn-transactions').classList.toggle('active', !isTerm);
+  document.getElementById('audit-terminal').style.display = isTerm ? 'block' : 'none';
+  document.getElementById('terminal-actions').style.display = isTerm ? 'flex' : 'none';
+  document.getElementById('db-transactions-panel').classList.toggle('active', !isTerm);
+  document.getElementById('db-actions').style.display = isTerm ? 'none' : 'flex';
+  if(!isTerm){
+    loadTransactions(true);
+  }
+}
+
+// Tạo phần tử log an toàn (không parse HTML) & gộp cập nhật DOM theo requestAnimationFrame
+function createLogRowElement(text, msgClass, msgStyle){
+  const row = document.createElement('div');
+  row.className = 'log-row';
+
+  const timeSpan = document.createElement('span');
+  timeSpan.className = 'log-time';
+  timeSpan.textContent = `[${getTimestamp()}]`;
+
+  const msgSpan = document.createElement('span');
+  if(msgClass) msgSpan.className = msgClass;
+  if(msgStyle) msgSpan.style.cssText = msgStyle;
+  msgSpan.textContent = text;
+
+  row.appendChild(timeSpan);
+  row.appendChild(msgSpan);
+  return row;
+}
+
+function flushUiNow(){
+  uiFlushHandle = null;
+
+  if(pendingLogNodes.length > 0){
+    const term = document.getElementById('audit-terminal');
+    const frag = document.createDocumentFragment();
+    for(let i = 0; i < pendingLogNodes.length; i++){
+      frag.appendChild(pendingLogNodes[i]);
+    }
+    pendingLogNodes = [];
+    term.appendChild(frag);
+
+    while(term.childElementCount > MAX_LOG_ROWS){
+      term.removeChild(term.firstElementChild);
+    }
+
+    term.scrollTop = term.scrollHeight;
+    document.getElementById('log-entry-count').textContent = `${auditCount} bản ghi`;
+  }
+
+  if(metricsDirty){
+    metricsDirty = false;
+    const total = counters.ok + counters.conflict + counters.bad + counters.err;
+    document.getElementById('metric-total').textContent = total;
+    document.getElementById('metric-ok').textContent = counters.ok;
+    document.getElementById('metric-conflict').textContent = counters.conflict;
+    document.getElementById('metric-bad').textContent = counters.bad;
+    document.getElementById('metric-err').textContent = counters.err;
+  }
+
+  if(pendingProgressPct !== null){
+    document.getElementById('progress-fill').style.width = pendingProgressPct + '%';
+    pendingProgressPct = null;
+  }
+}
+
+function scheduleUiFlush(){
+  if(uiFlushHandle !== null) return;
+  uiFlushHandle = requestAnimationFrame(flushUiNow);
+}
+
+// Ghi nhật ký (đưa vào hàng đợi batching)
+function writeLog(cssClass, text){
+  auditCount++;
+  pendingLogNodes.push(createLogRowElement(text, cssClass, ''));
+  scheduleUiFlush();
+}
+function writeLogDivider(char = '─', length = 85){
+  pendingLogNodes.push(createLogRowElement(char.repeat(length), '', 'color:#334155'));
+  scheduleUiFlush();
+}
+function clearAuditLog(){
+  if(uiFlushHandle !== null){
+    cancelAnimationFrame(uiFlushHandle);
+    uiFlushHandle = null;
+  }
+  pendingLogNodes = [];
+  document.getElementById('audit-terminal').textContent = '';
+  auditCount = 0;
+  document.getElementById('log-entry-count').textContent = '0 bản ghi';
+}
+
+// Cập nhật giao diện thống kê
+function resetMetrics(){
+  counters = { ok: 0, conflict: 0, bad: 0, err: 0 };
+  metricsDirty = false;
+  ['metric-total', 'metric-ok', 'metric-conflict', 'metric-bad', 'metric-err', 'metric-retries'].forEach(id => {
+    document.getElementById(id).textContent = '0';
+  });
+  document.getElementById('metric-retries-desc').textContent = 'Lượt tự động phục hồi (OCC + Backoff)';
+  document.getElementById('metric-avg-latency').textContent = '—';
+  document.getElementById('metric-p95-latency').textContent = '—';
+  document.getElementById('metric-rps').textContent = '—';
+}
+function renderMetrics(){
+  metricsDirty = true;
+  scheduleUiFlush();
+}
+
+function generateIdempotencyKey(){
+  if(window.crypto && typeof window.crypto.randomUUID === 'function'){
+    return window.crypto.randomUUID();
+  }
+  return 'idem-' + Date.now() + '-' + Math.random().toString(16).slice(2, 10);
+}
+
+function updatePerfMetrics(latencies, batchDurationMs, recoveredRequests, totalRetryLoops){
+  const count = latencies.length;
+  document.getElementById('metric-retries').textContent = String(recoveredRequests);
+  document.getElementById('metric-retries-desc').textContent =
+    recoveredRequests > 0
+      ? `${recoveredRequests} req phục hồi (${totalRetryLoops} vòng retry)`
+      : 'Lượt tự động phục hồi (OCC + Backoff)';
+
+  if(count === 0){
+    document.getElementById('metric-avg-latency').textContent = '—';
+    document.getElementById('metric-p95-latency').textContent = '—';
+    document.getElementById('metric-rps').textContent = '—';
+    return { avgLatency: 0, p95Latency: 0, throughputRps: '0.0' };
+  }
+
+  const sorted = latencies.slice().sort((a, b) => a - b);
+  const sum = latencies.reduce((acc, v) => acc + v, 0);
+  const avgLatency = Math.round(sum / count);
+  const p95Index = Math.max(0, Math.min(count - 1, Math.ceil(0.95 * count) - 1));
+  const p95Latency = sorted[p95Index];
+  const elapsedSec = Math.max(0.001, batchDurationMs / 1000);
+  const throughputRps = (count / elapsedSec).toFixed(1);
+
+  document.getElementById('metric-avg-latency').textContent = `${avgLatency} ms`;
+  document.getElementById('metric-p95-latency').textContent = `${p95Latency} ms`;
+  document.getElementById('metric-rps').textContent = `${throughputRps} req/s`;
+
+  return { avgLatency, p95Latency, throughputRps };
+}
+
+function updateLedgerStatusUi(ledgerSum, ledgerCount, isBalanced){
+  const formattedSum = `${formatCurrency(ledgerSum)} VNĐ`;
+  const statusText = isBalanced
+    ? `Ledger Sum = 0 VNĐ - Hợp lệ`
+    : `Ledger Sum = ${formattedSum} - LỆCH SỔ CÁI`;
+
+  const sideStatusEl = document.getElementById('sidebar-ledger-status');
+  const sideCountEl = document.getElementById('sidebar-ledger-count');
+  const metricSumEl = document.getElementById('metric-ledger-sum');
+  const metricMetaEl = document.getElementById('metric-ledger-meta');
+
+  if(sideStatusEl){
+    sideStatusEl.textContent = statusText;
+    sideStatusEl.className = isBalanced ? 'integrity-badge' : 'integrity-badge violated';
+  }
+  if(sideCountEl){
+    sideCountEl.textContent = `Tổng bút toán: ${ledgerCount} bản ghi (DEBIT + CREDIT)`;
+  }
+  if(metricSumEl){
+    metricSumEl.textContent = formattedSum;
+    metricSumEl.className = 'kpi-val ' + (isBalanced ? 'success' : 'danger');
+  }
+  if(metricMetaEl){
+    metricMetaEl.textContent = `${statusText} (${ledgerCount} bút toán)`;
+  }
+}
+
+// Đồng bộ danh sách tài khoản vào Dropdown
+function syncAccountDropdowns(accounts){
+  const senderEl = document.getElementById('input-sender');
+  const receiverEl = document.getElementById('input-receiver');
+  if(!senderEl || !receiverEl || !Array.isArray(accounts) || accounts.length === 0) return;
+
+  const curSender = senderEl.value || 'ACC001';
+  const curReceiver = receiverEl.value || 'ACC002';
+
+  const buildOptions = (selectedVal, fallbackVal) => {
+    return accounts.map(a => {
+      const isSelected = (a.accountNumber === selectedVal) || (!selectedVal && a.accountNumber === fallbackVal);
+      const roleText = a.accountNumber === 'ACC001' ? ' (Nguồn)' : (a.accountNumber === 'ACC002' ? ' (Đích)' : '');
+      return `<option value="${a.accountNumber}" ${isSelected ? 'selected' : ''}>${a.accountNumber}${roleText} [${formatCurrency(a.balance)} VND]</option>`;
+    }).join('');
+  };
+
+  senderEl.innerHTML = buildOptions(curSender, 'ACC001');
+  receiverEl.innerHTML = buildOptions(curReceiver, 'ACC002');
+}
+
+// Tải số dư & đối soát sổ cái từ API /status
+async function loadBalances(isBackground = false){
+  try{
+    const res = await fetch('/api/Banking/status', {
+      headers: { 'Accept': 'application/json' },
+      cache: 'no-store'
+    });
+
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const contentType = res.headers.get('content-type') || '';
+    if(!contentType.includes('application/json')){
+      throw new Error(`API trả về Content-Type '${contentType}' không phải JSON (có thể do proxy/Burp Suite).`);
+    }
+
+    const statusData = await res.json();
+    const accounts = Array.isArray(statusData) ? statusData : statusData.accounts;
+    if(!Array.isArray(accounts)){
+      throw new Error('Dữ liệu trả về không phải danh sách tài khoản.');
+    }
+
+    // Tự động cập nhật dropdown chọn tài khoản
+    syncAccountDropdowns(accounts);
+
+    let total = 0, bal1 = null, bal2 = null, rv1 = null, rv2 = null;
+    accounts.forEach(acc => {
+      if(acc.accountNumber === 'ACC001'){ bal1 = acc.balance; rv1 = acc.rowVersion; }
+      if(acc.accountNumber === 'ACC002'){ bal2 = acc.balance; rv2 = acc.rowVersion; }
+      total += Number(acc.balance);
+    });
+
+    const ledgerSum = Number(statusData.ledgerBalanceSum ?? 0);
+    const ledgerCount = Number(statusData.ledgerCount ?? 0);
+    const isLedgerBalanced = statusData.isLedgerBalanced !== undefined
+      ? Boolean(statusData.isLedgerBalanced)
+      : (ledgerSum === 0);
+    updateLedgerStatusUi(ledgerSum, ledgerCount, isLedgerBalanced);
+
+    if(baselineTotal === null){
+      baselineTotal = total;
+    }
+
+    const setAccEl = (id, val) => {
+      const el = document.getElementById(id);
+      if(!el) return;
+      el.textContent = val !== null ? formatCurrency(val) : '—';
+      if(Number(val) < 0){
+        el.parentElement.classList.add('alert');
+      } else {
+        el.parentElement.classList.remove('alert');
+      }
+    };
+
+    const setRvEl = (accKey, spanId, wrapId, rv) => {
+      const span = document.getElementById(spanId);
+      const wrap = document.getElementById(wrapId);
+      if(!span || !wrap) return;
+      const text = rv || '—';
+      if(lastRowVersions[accKey] !== null && rv && lastRowVersions[accKey] !== rv){
+        wrap.classList.remove('rv-changed');
+        void wrap.offsetWidth;
+        wrap.classList.add('rv-changed');
+      }
+      if(rv) lastRowVersions[accKey] = rv;
+      span.textContent = text;
+    };
+
+    setAccEl('val-acc001', bal1);
+    setAccEl('val-acc002', bal2);
+    setRvEl('ACC001', 'rv-acc001', 'rv-wrap-acc001', rv1);
+    setRvEl('ACC002', 'rv-acc002', 'rv-wrap-acc002', rv2);
+    document.getElementById('val-total').textContent = formatCurrency(total) + ' VND';
+
+    const integrityEl = document.getElementById('integrity-status');
+    const expectedSum = baselineTotal !== null
+      ? baselineTotal
+      : (getNumVal('input-reset-acc1', 5000) + getNumVal('input-reset-acc2', 5000));
+    const diff = total - expectedSum;
+    
+    // Nếu tổng tài khoản bị lệch khỏi quỹ thiết lập ban đầu
+    if(diff !== 0){
+      integrityEl.textContent = `LỆCH QUỸ: THẤT THOÁT ${formatCurrency(Math.abs(diff))} VND`;
+      integrityEl.className = 'integrity-badge violated';
+    } else {
+      integrityEl.textContent = 'Toàn vẹn quỹ: Chuẩn';
+      integrityEl.className = 'integrity-badge';
+    }
+
+    return { total, bal1, bal2, expectedSum, diff, ledgerSum, ledgerCount, isLedgerBalanced };
+  }catch(err){
+    if(isBackground){
+      console.warn(`[Chạy ngầm] Chưa lấy được số dư: ${err.message}`);
+    } else {
+      writeLog('log-msg-err', `Không thể truy xuất số dư tài khoản: ${err.message}`);
+    }
+    return null;
+  }
+}
+
+// Tải lịch sử giao dịch từ SQL Server
+async function loadTransactions(isBackground = false){
+  try{
+    const res = await fetch('/api/Banking/transactions?limit=100', {
+      headers: { 'Accept': 'application/json' },
+      cache: 'no-store'
+    });
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const contentType = res.headers.get('content-type') || '';
+    if(!contentType.includes('application/json')){
+      throw new Error(`API trả về Content-Type '${contentType}' không phải JSON.`);
+    }
+
+    const data = await res.json();
+    const totalCount = data.totalCount ?? 0;
+    const successCount = data.successCount ?? 0;
+    const conflictCount = data.conflictCount ?? 0;
+    const items = Array.isArray(data.items) ? data.items : [];
+
+    document.getElementById('db-tx-badge').textContent = totalCount;
+    document.getElementById('db-stat-total').textContent = totalCount;
+    document.getElementById('db-stat-success').textContent = successCount;
+    document.getElementById('db-stat-conflict').textContent = conflictCount;
+
+    const tbody = document.getElementById('db-tx-tbody');
+    if(items.length === 0){
+      tbody.innerHTML = '<tr><td colspan="7" class="tx-empty">Chưa có bản ghi giao dịch nào trong bảng Transactions.</td></tr>';
+      return data;
+    }
+
+    tbody.innerHTML = items.map(t => {
+      const st = String(t.status || '');
+      const stLower = st.toLowerCase();
+      const badgeCls = stLower === 'success' ? 'success' : (stLower === 'conflict' ? 'conflict' : 'failed');
+      return `<tr>
+        <td class="tx-mono">#${escapeHtml(t.id)}</td>
+        <td class="tx-mono">${formatDbTimestamp(t.timestamp)}</td>
+        <td class="tx-mono" style="color:var(--color-info)">${escapeHtml(t.senderAccountNumber)}</td>
+        <td class="tx-mono" style="color:var(--color-info)">${escapeHtml(t.receiverAccountNumber)}</td>
+        <td class="tx-amount">${formatCurrency(t.amount)}</td>
+        <td><span class="tx-badge ${badgeCls}">${escapeHtml(st)}</span></td>
+        <td>${escapeHtml(t.note || '—')}</td>
+      </tr>`;
+    }).join('');
+
+    return data;
+  }catch(err){
+    if(isBackground){
+      console.warn(`[Chạy ngầm] Chưa tải được bảng Transactions: ${err.message}`);
+    } else {
+      writeLog('log-msg-err', `Không thể tải lịch sử giao dịch SQL Server: ${err.message}`);
+    }
+    return null;
+  }
+}
+
+// Xử lý nút Khôi phục số dư
+async function handleReset(){
+  const btn = document.getElementById('btn-action-reset');
+  btn.disabled = true;
+
+  const bal1 = getNumVal('input-reset-acc1', 5000);
+  const bal2 = getNumVal('input-reset-acc2', 5000);
+
+  writeLog('log-msg-info', `Gửi yêu cầu thiết lập lại số dư: ACC001 = ${formatCurrency(bal1)} VND, ACC002 = ${formatCurrency(bal2)} VND...`);
+
+  try{
+    const res = await fetch('/api/Banking/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acc001Balance: bal1, acc002Balance: bal2 })
+    });
+    const result = await res.json().catch(() => ({}));
+    if(res.ok){
+      baselineTotal = bal1 + bal2;
+      writeLog('log-msg-ok', `Khôi phục thành công: ${result.message || 'Hệ thống đã sẵn sàng.'}`);
+      resetMetrics();
+      document.getElementById('metric-active-mode').textContent = 'Đã khôi phục trạng thái chuẩn';
+      await loadBalances();
+      await loadTransactions(true);
+    } else {
+      writeLog('log-msg-bad', `Khôi phục thất bại (Mã lỗi ${res.status}): ${JSON.stringify(result)}`);
+    }
+  }catch(err){
+    writeLog('log-msg-err', `Lỗi kết nối khi gọi API reset: ${err.message}`);
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+// Dừng khẩn cấp phiên kiểm thử đang chạy
+function handleStop(reason){
+  if(!activeAbortController || isStopping) return;
+  isStopping = true;
+  stopReason = reason || 'Người dùng nhấn nút Dừng kiểm thử';
+
+  const stopBtn = document.getElementById('btn-action-stop');
+  if(stopBtn){
+    stopBtn.disabled = true;
+    stopBtn.classList.remove('btn-stop-alert');
+  }
+
+  writeLog('log-msg-conflict', `ĐÃ PHÁT LỆNH DỪNG: ${stopReason}. Đang hủy các luồng còn lại...`);
+  flushUiNow();
+  activeAbortController.abort();
+}
+
+const ACTION_BTN_IDS = ['btn-action-reset', 'btn-action-vuln', 'btn-action-safe', 'btn-action-resilient', 'btn-action-cross'];
+
+function setActionButtonsDisabled(disabled){
+  ACTION_BTN_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.disabled = disabled;
+  });
+}
+
+// Xử lý thực thi kiểm thử tấn công đồng thời
+async function handleExecute(mode){
+  const isVulnerable = (mode === 'vulnerable');
+  const isResilient = (mode === 'resilient');
+  const endpoint = isVulnerable
+    ? '/api/Banking/transfer-vulnerable'
+    : (isResilient ? '/api/Banking/transfer-resilient' : '/api/Banking/transfer');
+  const sender = getVal('input-sender') || 'ACC001';
+  const receiver = getVal('input-receiver') || 'ACC002';
+  const threads = Math.max(1, Math.min(100, parseInt(getNumVal('input-threads', 20))));
+  const amount = isVulnerable ? getNumVal('input-amount-vuln', 1000) : getNumVal('input-amount-safe', 1000);
+  const autoStopOn400 = Boolean(document.getElementById('chk-auto-stop-400')?.checked);
+
+  if(sender.toUpperCase() === receiver.toUpperCase()){
+    writeLog('log-msg-bad', `CẢNH BÁO: Tài khoản gửi (${sender}) và tài khoản nhận (${receiver}) không được trùng nhau.`);
+    flushUiNow();
+    return;
+  }
+
+  // Khởi tạo AbortController mới cho phiên chạy
+  activeAbortController = new AbortController();
+  isStopping = false;
+  stopReason = '';
+  abortedCount = 0;
+
+  const stopBtn = document.getElementById('btn-action-stop');
+  stopBtn.classList.remove('btn-stop-alert');
+  stopBtn.disabled = false;
+
+  // Khóa tương tác các nút khác trong lúc chạy
+  setActionButtonsDisabled(true);
+  resetMetrics();
+
+  document.getElementById('metric-active-mode').textContent = isVulnerable
+    ? 'Cổng kiểm thử: LỖ HỔNG (Vulnerable)'
+    : (isResilient ? 'Cổng kiểm thử: TỐI ƯU (OCC + Retry + Ledger)' : 'Cổng kiểm thử: AN TOÀN (OCC Protected)');
+
+  writeLogDivider('═');
+  writeLog(isVulnerable ? 'log-msg-alert' : 'log-msg-banner',
+    isVulnerable
+      ? 'KHỞI CHẠY THỬ NGHIỆM ĐỒNG THỜI: CỔNG CHƯA VÁ LỖI (TOCTOU RACE CONDITION)'
+      : (isResilient
+          ? 'KHỞI CHẠY THỬ NGHIỆM ĐỒNG THỜI: CỔNG TỐI ƯU (IDEMPOTENCY + CANONICAL LOCK + OCC RETRY + LEDGER)'
+          : 'KHỞI CHẠY THỬ NGHIỆM ĐỒNG THỜI: CỔNG AN TOÀN (OPTIMISTIC CONCURRENCY CONTROL)'));
+  writeLog('log-msg-system', `Endpoint tiếp nhận : POST ${endpoint}`);
+  writeLog('log-msg-system', `Dữ liệu giao dịch  : Từ [${sender}] sang [${receiver}] | Định mức: ${formatCurrency(amount)} VND/request`);
+  writeLog('log-msg-system', `Tải trọng thử nghiệm : ${threads} request đồng thời (kích hoạt qua Promise.all)`);
+  writeLogDivider('─');
+  flushUiNow();
+
+  const progressWrap = document.getElementById('progress-container');
+  const progressFill = document.getElementById('progress-fill');
+  progressWrap.classList.add('active');
+  progressFill.className = 'progress-bar-fill' + (isVulnerable ? ' danger' : '');
+  progressFill.style.width = '0%';
+
+  let completedCount = 0;
+  let alertedInsufficient = false;
+  let recoveredRequests = 0;
+  let totalRetryLoops = 0;
+  let duplicateCount = 0;
+  const latencies = [];
+  const batchStartMs = performance.now();
+
+  try{
+    // Tạo tập hợp request đồng thời
+    const batchRequests = Array.from({ length: threads }, (_, idx) => {
+      const threadId = padNum(idx + 1);
+      const startMs = performance.now();
+      const bodyObj = {
+        senderAccountNumber: sender,
+        receiverAccountNumber: receiver,
+        amount: amount
+      };
+      if(isResilient){
+        bodyObj.idempotencyKey = generateIdempotencyKey();
+      }
+
+      return fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyObj),
+        signal: activeAbortController.signal
+      })
+      .then(async res => {
+        const duration = Math.round(performance.now() - startMs);
+        latencies.push(duration);
+        const data = await res.json().catch(() => ({}));
+
+        completedCount++;
+        pendingProgressPct = (completedCount / threads * 100);
+
+        if(res.status === 200){
+          counters.ok++;
+          const retryNum = Number(data.retryCount ?? 0);
+          if(retryNum > 0){
+            recoveredRequests++;
+            totalRetryLoops += retryNum;
+          }
+          if(data.isDuplicate){
+            duplicateCount++;
+          }
+          const remBalance = (data.senderBalance !== undefined) ? ` | Số dư còn lại: ${formatCurrency(data.senderBalance)} VND` : '';
+          const retryTag = retryNum > 0 ? ` | Retry: ${retryNum} lần` : '';
+          const dupTag = data.isDuplicate ? ' | Idempotent Replay' : '';
+          writeLog('log-msg-ok', `[Luồng #${threadId}] HTTP 200 OK (${duration}ms) — Hạch toán thành công${remBalance}${retryTag}${dupTag}`);
+        } else if(res.status === 409){
+          counters.conflict++;
+          const retryTag = data.retryCount !== undefined ? ` (sau ${data.retryCount} lần retry)` : '';
+          writeLog('log-msg-conflict', `[Luồng #${threadId}] HTTP 409 Conflict (${duration}ms) — Xung đột RowVersion${retryTag}, giao dịch bị từ chối an toàn`);
+        } else if(res.status === 400){
+          counters.bad++;
+          writeLog('log-msg-bad', `[Luồng #${threadId}] HTTP 400 Bad Request (${duration}ms) — ${data.message || 'Số dư không đủ'}`);
+          if(autoStopOn400 && !isStopping){
+            handleStop('Tự động dừng do phát hiện HTTP 400 (hết số dư khả dụng)');
+          } else if(!alertedInsufficient && !isStopping){
+            alertedInsufficient = true;
+            stopBtn.classList.add('btn-stop-alert');
+          }
+        } else {
+          counters.err++;
+          writeLog('log-msg-err', `[Luồng #${threadId}] HTTP ${res.status} (${duration}ms) — ${data.message || 'Lỗi không xác định'}`);
+        }
+
+        renderMetrics();
+        return { threadId, status: res.status, duration };
+      })
+      .catch(err => {
+        completedCount++;
+        pendingProgressPct = (completedCount / threads * 100);
+        if(err.name === 'AbortError'){
+          abortedCount++;
+          return { threadId, status: 0, aborted: true };
+        }
+        counters.err++;
+        writeLog('log-msg-err', `[Luồng #${threadId}] LỖI MẠNG — ${err.message}`);
+        renderMetrics();
+        return { threadId, status: 0, error: err.message };
+      });
+    });
+
+    // Chờ toàn bộ các luồng hoàn tất hoặc bị hủy
+    await Promise.all(batchRequests);
+    const batchDurationMs = performance.now() - batchStartMs;
+    const perfStats = updatePerfMetrics(latencies, batchDurationMs, recoveredRequests, totalRetryLoops);
+
+    pendingProgressPct = 100;
+    flushUiNow();
+    setTimeout(() => progressWrap.classList.remove('active'), 600);
+
+    // Cập nhật số dư mới nhất, sổ cái Ledger và lịch sử SQL Server từ cơ sở dữ liệu
+    const balInfo = await loadBalances();
+    await loadTransactions(true);
+
+    // Tổng kết phiên kiểm thử
+    writeLogDivider('─');
+    writeLog('log-msg-system', `BÁO CÁO TỔNG HỢP: 200 OK: ${counters.ok} | 409 Conflict: ${counters.conflict} | 400 Bad Request: ${counters.bad} | Lỗi khác: ${counters.err}${abortedCount > 0 ? ` | Đã hủy: ${abortedCount}` : ''}`);
+    writeLog('log-msg-info', `HIỆU NĂNG & PHỤC HỒI: Retries Recovered: ${recoveredRequests} (${totalRetryLoops} vòng) | Avg: ${perfStats.avgLatency}ms | p95: ${perfStats.p95Latency}ms | Throughput: ${perfStats.throughputRps} req/s${duplicateCount > 0 ? ` | Duplicate Blocked: ${duplicateCount}` : ''}`);
+    if(balInfo){
+      writeLog(balInfo.isLedgerBalanced ? 'log-msg-ok' : 'log-msg-alert',
+        `ĐỐI SOÁT SỔ CÁI: Ledger Sum = ${formatCurrency(balInfo.ledgerSum)} VNĐ (${balInfo.isLedgerBalanced ? 'Hợp lệ' : 'LỆCH SỔ CÁI'}) | Tổng bút toán: ${balInfo.ledgerCount}`);
+    }
+
+    if(isStopping){
+      writeLog('log-msg-conflict', `PHIÊN KIỂM THỬ ĐÃ DỪNG (${stopReason}): Đã hủy ${abortedCount} request chưa hoàn tất.`);
+    }
+
+    if(isVulnerable && counters.ok > 1){
+      const expectedSum = baselineTotal !== null
+        ? baselineTotal
+        : (getNumVal('input-reset-acc1', 5000) + getNumVal('input-reset-acc2', 5000));
+      const currentTotal = balInfo ? balInfo.total : expectedSum;
+      const actualLoss = Math.abs(currentTotal - expectedSum);
+
+      writeLog('log-msg-alert', `KẾT QUẢ: PHÁT HIỆN LỖ HỔNG BẤT THƯỜNG! Đã có ${counters.ok} giao dịch cùng ghi nhận thành công.`);
+      writeLog('log-msg-alert', `CẢNH BÁO RỦI RO TÀI CHÍNH: Thất thoát thực tế ${formatCurrency(actualLoss)} VND (${formatCurrency(currentTotal)} VND - ${formatCurrency(expectedSum)} VND).`);
+    } else if(!isVulnerable){
+      if(isResilient){
+        writeLog('log-msg-ok', `KẾT QUẢ CỔNG TỐI ƯU: Thành công ${counters.ok}/${threads} (tự phục hồi ${recoveredRequests} req qua Backoff), toàn vẹn quỹ & sổ cái được bảo toàn.`);
+      } else if(counters.conflict > 0){
+        writeLog('log-msg-ok', `KẾT QUẢ: HỆ THỐNG ĐƯỢC BẢO VỆ! ${counters.conflict}/${threads} giao dịch xung đột đã bị chặn bởi RowVersion token.`);
+      } else {
+        writeLog('log-msg-ok', `KẾT QUẢ: HỆ THỐNG AN TOÀN! Toàn bộ giao dịch đều được kiểm soát tính toàn vẹn.`);
+      }
+    }
+    writeLogDivider('═');
+    flushUiNow();
+  } finally {
+    activeAbortController = null;
+    stopBtn.disabled = true;
+    stopBtn.classList.remove('btn-stop-alert');
+    setActionButtonsDisabled(false);
+  }
+}
+
+// Test chuyển tiền chéo 2 chiều đồng thời (20 ACC001 -> ACC002 + 20 ACC002 -> ACC001) chứng minh không Deadlock
+async function handleCrossTransfer(){
+  const endpoint = '/api/Banking/transfer-resilient';
+  const perDirection = 20;
+  const totalRequests = perDirection * 2;
+  const amount = getNumVal('input-amount-safe', 1000);
+  const autoStopOn400 = Boolean(document.getElementById('chk-auto-stop-400')?.checked);
+
+  activeAbortController = new AbortController();
+  isStopping = false;
+  stopReason = '';
+  abortedCount = 0;
+
+  const stopBtn = document.getElementById('btn-action-stop');
+  stopBtn.classList.remove('btn-stop-alert');
+  stopBtn.disabled = false;
+
+  setActionButtonsDisabled(true);
+  resetMetrics();
+
+  document.getElementById('metric-active-mode').textContent = 'Test Chéo: 20 (ACC001->002) + 20 (ACC002->001)';
+
+  writeLogDivider('═');
+  writeLog('log-msg-banner', 'KHỞI CHẠY TEST CHUYỂN TIỀN CHÉO 2 CHIỀU (CANONICAL LOCK ORDERING - ANTI-DEADLOCK)');
+  writeLog('log-msg-system', `Endpoint tiếp nhận : POST ${endpoint}`);
+  writeLog('log-msg-system', `Kịch bản đồng thời : ${perDirection} luồng [ACC001 -> ACC002] + ${perDirection} luồng [ACC002 -> ACC001] (Tổng ${totalRequests} luồng)`);
+  writeLog('log-msg-system', `Định mức / request : ${formatCurrency(amount)} VND | Kích hoạt cùng lúc qua Promise.all`);
+  writeLogDivider('─');
+  flushUiNow();
+
+  const progressWrap = document.getElementById('progress-container');
+  const progressFill = document.getElementById('progress-fill');
+  progressWrap.classList.add('active');
+  progressFill.className = 'progress-bar-fill';
+  progressFill.style.width = '0%';
+
+  let completedCount = 0;
+  let alertedInsufficient = false;
+  let recoveredRequests = 0;
+  let totalRetryLoops = 0;
+  let serverErrorCount = 0;
+  const latencies = [];
+  const batchStartMs = performance.now();
+
+  // Xen kẽ 2 chiều để tối đa hóa khả năng va chạm chéo trong SQL Server
+  const jobs = [];
+  for(let i = 0; i < perDirection; i++){
+    jobs.push({ sender: 'ACC001', receiver: 'ACC002', dirLabel: 'A->B' });
+    jobs.push({ sender: 'ACC002', receiver: 'ACC001', dirLabel: 'B->A' });
+  }
+
+  try{
+    const batchRequests = jobs.map((job, idx) => {
+      const threadId = padNum(idx + 1);
+      const startMs = performance.now();
+
+      return fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          senderAccountNumber: job.sender,
+          receiverAccountNumber: job.receiver,
+          amount: amount,
+          idempotencyKey: generateIdempotencyKey()
+        }),
+        signal: activeAbortController.signal
+      })
+      .then(async res => {
+        const duration = Math.round(performance.now() - startMs);
+        latencies.push(duration);
+        const data = await res.json().catch(() => ({}));
+
+        completedCount++;
+        pendingProgressPct = (completedCount / totalRequests * 100);
+
+        if(res.status === 200){
+          counters.ok++;
+          const retryNum = Number(data.retryCount ?? 0);
+          if(retryNum > 0){
+            recoveredRequests++;
+            totalRetryLoops += retryNum;
+          }
+          const retryTag = retryNum > 0 ? ` | Retry: ${retryNum} lần` : '';
+          writeLog('log-msg-ok', `[Chéo #${threadId} ${job.dirLabel}] HTTP 200 OK (${duration}ms) — ${job.sender} -> ${job.receiver}${retryTag}`);
+        } else if(res.status === 409){
+          counters.conflict++;
+          writeLog('log-msg-conflict', `[Chéo #${threadId} ${job.dirLabel}] HTTP 409 Conflict (${duration}ms) — Xung đột sau retry, từ chối an toàn`);
+        } else if(res.status === 400){
+          counters.bad++;
+          writeLog('log-msg-bad', `[Chéo #${threadId} ${job.dirLabel}] HTTP 400 (${duration}ms) — ${data.message || 'Số dư không đủ'}`);
+          if(autoStopOn400 && !isStopping){
+            handleStop('Tự động dừng do phát hiện HTTP 400 (hết số dư khả dụng)');
+          } else if(!alertedInsufficient && !isStopping){
+            alertedInsufficient = true;
+            stopBtn.classList.add('btn-stop-alert');
+          }
+        } else {
+          counters.err++;
+          serverErrorCount++;
+          writeLog('log-msg-err', `[Chéo #${threadId} ${job.dirLabel}] HTTP ${res.status} (${duration}ms) — ${data.message || 'Lỗi không xác định'}`);
+        }
+
+        renderMetrics();
+        return { threadId, status: res.status, duration };
+      })
+      .catch(err => {
+        completedCount++;
+        pendingProgressPct = (completedCount / totalRequests * 100);
+        if(err.name === 'AbortError'){
+          abortedCount++;
+          return { threadId, status: 0, aborted: true };
+        }
+        counters.err++;
+        serverErrorCount++;
+        writeLog('log-msg-err', `[Chéo #${threadId} ${job.dirLabel}] LỖI MẠNG — ${err.message}`);
+        renderMetrics();
+        return { threadId, status: 0, error: err.message };
+      });
+    });
+
+    await Promise.all(batchRequests);
+    const batchDurationMs = performance.now() - batchStartMs;
+    const perfStats = updatePerfMetrics(latencies, batchDurationMs, recoveredRequests, totalRetryLoops);
+
+    pendingProgressPct = 100;
+    flushUiNow();
+    setTimeout(() => progressWrap.classList.remove('active'), 600);
+
+    const balInfo = await loadBalances();
+    await loadTransactions(true);
+
+    writeLogDivider('─');
+    writeLog('log-msg-system', `BÁO CÁO CHUYỂN TIỀN CHÉO (40 LUỒNG): 200 OK: ${counters.ok} | 409 Conflict: ${counters.conflict} | 400 BadReq: ${counters.bad} | Lỗi 500/Deadlock: ${serverErrorCount}`);
+    writeLog('log-msg-info', `HIỆU NĂNG & PHỤC HỒI: Retries Recovered: ${recoveredRequests} (${totalRetryLoops} vòng) | Avg: ${perfStats.avgLatency}ms | p95: ${perfStats.p95Latency}ms | Throughput: ${perfStats.throughputRps} req/s`);
+
+    if(serverErrorCount === 0){
+      writeLog('log-msg-ok', 'KẾT QUẢ ANTI-DEADLOCK: 0 lỗi Deadlock / HTTP 500 trên toàn bộ 40 luồng chuyển tiền chéo đồng thời!');
+    } else {
+      writeLog('log-msg-alert', `CẢNH BÁO: Phát hiện ${serverErrorCount} lỗi xử lý trong quá trình chạy chéo!`);
+    }
+
+    if(balInfo){
+      writeLog(balInfo.isLedgerBalanced ? 'log-msg-ok' : 'log-msg-alert',
+        `ĐỐI SOÁT SỔ CÁI: Ledger Sum = ${formatCurrency(balInfo.ledgerSum)} VNĐ (${balInfo.isLedgerBalanced ? 'Hợp lệ' : 'LỆCH SỔ CÁI'}) | Tổng bút toán: ${balInfo.ledgerCount}`);
+    }
+
+    writeLogDivider('═');
+    flushUiNow();
+  } finally {
+    activeAbortController = null;
+    stopBtn.disabled = true;
+    stopBtn.classList.remove('btn-stop-alert');
+    setActionButtonsDisabled(false);
+  }
+}
+
+// Khởi chạy ban đầu
+window.addEventListener('DOMContentLoaded', async () => {
+  startClock();
+
+  const threadsInput = document.getElementById('input-threads');
+  const syncThreadLabel = () => {
+    const val = Math.max(1, Math.min(100, parseInt(threadsInput?.value || '20') || 20));
+    const lbl = document.getElementById('resilient-thread-label');
+    if(lbl) lbl.textContent = String(val);
+  };
+  if(threadsInput){
+    threadsInput.addEventListener('input', syncThreadLabel);
+    threadsInput.addEventListener('change', syncThreadLabel);
+    syncThreadLabel();
+  }
+
+  writeLog('log-msg-system', 'Khởi tạo Bảng Điều Khiển An Toàn Giao Dịch Ngân Hàng (Race Condition Lab)...');
+  await loadBalances();
+  await loadTransactions(true);
+  writeLog('log-msg-system', 'Kết nối thành công tới Web API. Vui lòng thiết lập tham số và tiến hành kiểm định.');
+
+  // Tự động làm mới số dư định kỳ (chạy ngầm, không in lỗi ra Terminal)
+  setInterval(() => {
+    if(!document.getElementById('btn-action-vuln').disabled){
+      loadBalances(true);
+    }
+  }, 10000);
+});
+</script>
+</body>
+</html>
